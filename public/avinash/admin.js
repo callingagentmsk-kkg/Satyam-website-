@@ -490,6 +490,17 @@ window.savePage = async function (key) {
 // ============================================================
 // SETTINGS
 // ============================================================
+const SG_DEFAULT_FAVICON = 'https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png';
+function applyAdminFavicon(url) {
+  url = (url || '').trim() || SG_DEFAULT_FAVICON;
+  try { localStorage.setItem('sg_favicon', url); } catch (e) {}
+  document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(l => l.remove());
+  ['icon', 'apple-touch-icon'].forEach(rel => {
+    const l = document.createElement('link');
+    l.rel = rel; l.href = url.startsWith('data:') ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+    document.head.appendChild(l);
+  });
+}
 async function loadSettings() {
   const { data } = await sb.from('site_settings').select('*');
   const map = {};
@@ -505,10 +516,11 @@ async function loadSettings() {
   v('setWA', map.whatsapp_number);
   v('setEmail', map.email_address);
   v('setAddr', map.business_address);
-  v('setGSTIN', map.gstin === undefined ? '10DWFPD7233G1Z1' : map.gstin);
-  v('setFavicon', map.favicon_url);
+  v('setGSTIN', (map.gstin || '').trim() || '10DWFPD7233G1Z1');
+  v('setFavicon', map.favicon_url || 'https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png');
+  applyAdminFavicon(map.favicon_url);
   const fp = document.getElementById('faviconPreview');
-  if (fp) fp.innerHTML = map.favicon_url ? `<img src="${map.favicon_url}" style="height:32px;width:32px;border:1px solid #e5e7eb;padding:2px;border-radius:6px">` : '';
+  if (fp) fp.innerHTML = (map.favicon_url || 'https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png') ? `<img src="${map.favicon_url || 'https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png'}" style="height:32px;width:32px;border:1px solid #e5e7eb;padding:2px;border-radius:6px">` : '';
   v('setLegal', map.legal_entity);
   v('setMap', map.map_embed_url);
   v('setFB', map.facebook_url);
@@ -556,7 +568,7 @@ window.saveSettings = async function () {
     whatsapp_number: g('setWA'),
     email_address: g('setEmail'),
     business_address: g('setAddr'),
-    gstin: g('setGSTIN').trim(),
+    gstin: g('setGSTIN').trim() || '10DWFPD7233G1Z1',
     favicon_url: g('setFavicon').trim(),
     legal_entity: g('setLegal'),
     map_embed_url: g('setMap'),
@@ -618,3 +630,13 @@ async function changePassword() {
   toast('Updated. Please login again.', 'success');
   setTimeout(logoutAdmin, 800);
 }
+
+// Apply saved favicon on admin load (without opening Settings tab)
+(async function initAdminFavicon() {
+  try {
+    const c = localStorage.getItem('sg_favicon');
+    if (c) applyAdminFavicon(c); else applyAdminFavicon('');
+    const { data } = await sb.from('site_settings').select('setting_value').eq('setting_key', 'favicon_url').maybeSingle();
+    applyAdminFavicon(data && data.setting_value);
+  } catch (e) {}
+})();

@@ -200,7 +200,7 @@ INSERT INTO site_settings (setting_key, setting_value) VALUES
   ('whatsapp_number', '8252487551'),
   ('email_address', 'info.satyamgold@gmail.com'),
   ('gstin', '10DWFPD7233G1Z1'),
-  ('favicon_url', ''),
+  ('favicon_url', 'https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png'),
   ('business_address', 'Bidyadhar, Khagaria, Bihar - 851204'),
   ('legal_entity', 'Satyam Gold is a brand owned and operated by Satyam Food Product'),
   ('facebook_url', 'https://facebook.com'),
@@ -221,7 +221,8 @@ ON CONFLICT (setting_key) DO NOTHING;
 
 -- Update key settings explicitly so re-runs apply the new defaults
 UPDATE site_settings SET setting_value='info.satyamgold@gmail.com' WHERE setting_key='email_address';
-UPDATE site_settings SET setting_value='10DWFPD7233G1Z1' WHERE setting_key='gstin' AND setting_value='';
+UPDATE site_settings SET setting_value='10DWFPD7233G1Z1' WHERE setting_key='gstin' AND (setting_value='' OR setting_value IS NULL);
+UPDATE site_settings SET setting_value='https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png' WHERE setting_key='favicon_url';
 UPDATE policy_pages SET content = REPLACE(content, 'satyamgold@gmail.com', 'info.satyamgold@gmail.com')
   WHERE content LIKE '%satyamgold@gmail.com%' AND content NOT LIKE '%info.satyamgold@gmail.com%';
 UPDATE policy_pages SET content = REPLACE(content, 'For privacy questions, contact us at 8252487551.', 'For privacy questions or to request deletion of your account and personal data, email us at info.satyamgold@gmail.com or call 8252487551.')

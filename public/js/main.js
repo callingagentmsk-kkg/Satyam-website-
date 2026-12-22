@@ -55,6 +55,7 @@ async function renderContactSection() {
   const wa = (settings.whatsapp_number || phone).replace(/\D/g, '');
   const email = settings.email_address || 'info.satyamgold@gmail.com';
   const addr = settings.business_address || 'Bidyadhar, Khagaria, Bihar - 851204';
+  const gstin = (settings.gstin || '').trim() || '10DWFPD7233G1Z1';
 
   wrap.innerHTML = `
     <div class="sg-contact-inner">
@@ -80,6 +81,10 @@ async function renderContactSection() {
           <div class="info-row">
             <span class="ico pin-ico">${SGIcons.pin}</span>
             <span>${escapeHtml(addr)}</span>
+          </div>
+          <div class="info-row">
+            <span class="ico gst-ico">GST</span>
+            <span>GSTIN: ${escapeHtml(gstin)}</span>
           </div>
         </div>
         <div class="sg-contact-form">
@@ -138,7 +143,7 @@ async function renderFooter() {
   const wa = (settings.whatsapp_number || phone).replace(/\D/g, '');
   const email = settings.email_address || 'info.satyamgold@gmail.com';
   const addr = settings.business_address || 'Bidyadhar, Khagaria, Bihar - 851204';
-  const gstin = (settings.gstin === undefined || settings.gstin === null) ? '10DWFPD7233G1Z1' : settings.gstin;
+  const gstin = (settings.gstin || '').trim() || '10DWFPD7233G1Z1';
 
   footer.innerHTML = `
     <div class="sg-footer-inner">

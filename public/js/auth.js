@@ -256,12 +256,20 @@ window.getCachedSettings = async function (forceRefresh = false) {
 };
 
 // Apply favicon set from admin panel (Settings -> Favicon)
-function applyFavicon(url) {
-  if (!url) return;
+// Default = new Satyam Gold favicon (used if admin has not set any)
+const SG_DEFAULT_FAVICON = 'https://res.cloudinary.com/diqgc11ir/image/upload/v1797949549/Gemini_Generated_Image_8b08f173ffa8790c_wcwtvc.png';
+window.applyFavicon = function (url) {
+  url = (url || '').trim() || SG_DEFAULT_FAVICON;
+  try { localStorage.setItem('sg_favicon', url); } catch (e) {}
   document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(l => l.remove());
-  ['icon', 'apple-touch-icon'].forEach(rel => {
+  const isData = url.startsWith('data:');
+  const href = isData ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(url.length + '_' + url.slice(-12));
+  ['icon', 'shortcut icon', 'apple-touch-icon'].forEach(rel => {
     const l = document.createElement('link');
-    l.rel = rel; l.href = url;
+    l.rel = rel; l.href = isData ? url : href;
+    if (rel === 'icon') l.type = /\.svg(\?|$)/i.test(url) ? 'image/svg+xml' : 'image/png';
     document.head.appendChild(l);
   });
-}
+};
+// Instantly apply last-known favicon (before settings load)
+try { const c = localStorage.getItem('sg_favicon'); if (c) window.applyFavicon(c); } catch (e) {}
