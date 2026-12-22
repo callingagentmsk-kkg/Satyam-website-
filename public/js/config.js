@@ -3,8 +3,8 @@
 // ============================================================
 
 window.SUPABASE_CONFIG = {
-  url: 'https://ceicmmeeuphycsmvifak.supabase.co',
-  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNlaWNtbWVldXBoeWNzbXZpZmFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwODM3OTUsImV4cCI6MjA5MzY1OTc5NX0.IuhKlKffLXP--l8sSONXmrg3KA0uzKexMj_bRRsbm2E'
+  url: 'https://xtzsxhvxzrtcgghayjir.supabase.co',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0enN4aHZ4enJ0Y2dnaGF5amlyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NzM2MTEsImV4cCI6MjExMzQ0OTYxMX0.FqtpKDbrbNHb72jU8_4eeoONh7oYDhKATRYcpf8TJLs'
 };
 
 // Initialize Supabase client (loaded via CDN in HTML)
