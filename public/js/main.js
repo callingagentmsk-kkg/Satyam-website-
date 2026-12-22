@@ -53,7 +53,7 @@ async function renderContactSection() {
   if (!wrap) return;
   const phone = settings.phone_number || '8252487551';
   const wa = (settings.whatsapp_number || phone).replace(/\D/g, '');
-  const email = settings.email_address || 'satyamgold@gmail.com';
+  const email = settings.email_address || 'info.satyamgold@gmail.com';
   const addr = settings.business_address || 'Bidyadhar, Khagaria, Bihar - 851204';
 
   wrap.innerHTML = `
@@ -136,8 +136,9 @@ async function renderFooter() {
   if (!footer) return;
   const phone = settings.phone_number || '8252487551';
   const wa = (settings.whatsapp_number || phone).replace(/\D/g, '');
-  const email = settings.email_address || 'satyamgold@gmail.com';
+  const email = settings.email_address || 'info.satyamgold@gmail.com';
   const addr = settings.business_address || 'Bidyadhar, Khagaria, Bihar - 851204';
+  const gstin = (settings.gstin === undefined || settings.gstin === null) ? '10DWFPD7233G1Z1' : settings.gstin;
 
   footer.innerHTML = `
     <div class="sg-footer-inner">
@@ -185,6 +186,7 @@ async function renderFooter() {
           <small style="color:#78716c">Tap to chat 24×7</small></span></div>
         <div class="contact-row"><span class="ico-circle">${SGIcons.mail}</span><a href="mailto:${email}">${email}</a></div>
         <div class="contact-row"><span class="ico-circle">${SGIcons.pin}</span><span>${escapeHtml(addr)}</span></div>
+        ${gstin ? `<div class="contact-row"><span class="ico-circle" style="font-size:11px;font-weight:700">GST</span><span><b>GSTIN: ${escapeHtml(gstin)}</b></span></div>` : ''}
       </div>
     </div>
     <div class="sg-footer-bottom">

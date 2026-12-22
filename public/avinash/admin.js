@@ -505,6 +505,10 @@ async function loadSettings() {
   v('setWA', map.whatsapp_number);
   v('setEmail', map.email_address);
   v('setAddr', map.business_address);
+  v('setGSTIN', map.gstin === undefined ? '10DWFPD7233G1Z1' : map.gstin);
+  v('setFavicon', map.favicon_url);
+  const fp = document.getElementById('faviconPreview');
+  if (fp) fp.innerHTML = map.favicon_url ? `<img src="${map.favicon_url}" style="height:32px;width:32px;border:1px solid #e5e7eb;padding:2px;border-radius:6px">` : '';
   v('setLegal', map.legal_entity);
   v('setMap', map.map_embed_url);
   v('setFB', map.facebook_url);
@@ -525,6 +529,21 @@ async function loadSettings() {
     : '';
 }
 
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'setFaviconFile') {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 300 * 1024) { toast('Favicon 300KB se chhota hona chahiye', 'error'); e.target.value = ''; return; }
+    const r = new FileReader();
+    r.onload = () => {
+      document.getElementById('setFavicon').value = r.result;
+      document.getElementById('faviconPreview').innerHTML = `<img src="${r.result}" style="height:32px;width:32px;border:1px solid #e5e7eb;padding:2px;border-radius:6px">`;
+      toast('Favicon ready - ab "Save Settings" dabayein', 'success');
+    };
+    r.readAsDataURL(file);
+  }
+});
+
 window.saveSettings = async function () {
   const g = id => (document.getElementById(id)?.value ?? '');
   const updates = {
@@ -537,6 +556,8 @@ window.saveSettings = async function () {
     whatsapp_number: g('setWA'),
     email_address: g('setEmail'),
     business_address: g('setAddr'),
+    gstin: g('setGSTIN').trim(),
+    favicon_url: g('setFavicon').trim(),
     legal_entity: g('setLegal'),
     map_embed_url: g('setMap'),
     facebook_url: g('setFB'),

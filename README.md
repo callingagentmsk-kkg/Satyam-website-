@@ -161,7 +161,7 @@ The product grid shows **2 columns on mobile** (matching your reference image) a
 
 - **Phone**: 8252487551
 - **Address**: Vidhyadhar, Khagaria 851204
-- **Email**: satyamgold@gmail.com (editable in admin)
+- **Email**: info.satyamgold@gmail.com (editable in admin)
 
 ---
 

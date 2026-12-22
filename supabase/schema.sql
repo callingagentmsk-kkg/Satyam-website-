@@ -198,7 +198,9 @@ INSERT INTO site_settings (setting_key, setting_value) VALUES
   ('primary_color', '#F97316'),
   ('phone_number', '8252487551'),
   ('whatsapp_number', '8252487551'),
-  ('email_address', 'satyamgold@gmail.com'),
+  ('email_address', 'info.satyamgold@gmail.com'),
+  ('gstin', '10DWFPD7233G1Z1'),
+  ('favicon_url', ''),
   ('business_address', 'Bidyadhar, Khagaria, Bihar - 851204'),
   ('legal_entity', 'Satyam Gold is a brand owned and operated by Satyam Food Product'),
   ('facebook_url', 'https://facebook.com'),
@@ -218,6 +220,12 @@ INSERT INTO site_settings (setting_key, setting_value) VALUES
 ON CONFLICT (setting_key) DO NOTHING;
 
 -- Update key settings explicitly so re-runs apply the new defaults
+UPDATE site_settings SET setting_value='info.satyamgold@gmail.com' WHERE setting_key='email_address';
+UPDATE site_settings SET setting_value='10DWFPD7233G1Z1' WHERE setting_key='gstin' AND setting_value='';
+UPDATE policy_pages SET content = REPLACE(content, 'satyamgold@gmail.com', 'info.satyamgold@gmail.com')
+  WHERE content LIKE '%satyamgold@gmail.com%' AND content NOT LIKE '%info.satyamgold@gmail.com%';
+UPDATE policy_pages SET content = REPLACE(content, 'For privacy questions, contact us at 8252487551.', 'For privacy questions or to request deletion of your account and personal data, email us at info.satyamgold@gmail.com or call 8252487551.')
+  WHERE content LIKE '%For privacy questions, contact us at 8252487551.%';
 UPDATE site_settings SET setting_value='Bidyadhar, Khagaria, Bihar - 851204'
   WHERE setting_key='business_address' AND (setting_value='' OR setting_value LIKE '%Vidhyadhar%');
 UPDATE site_settings SET setting_value='8252487551'
@@ -261,7 +269,7 @@ INSERT INTO policy_pages (page_key, title, content) VALUES
 
 ('privacy',
  'Privacy Policy',
- '<h2>Privacy Policy</h2><p>At Satyam Gold (Satyam Food Product), we respect your privacy. This policy explains what information we collect and how we use it.</p><h3>Information We Collect</h3><ul><li>Name, mobile number, email and address provided during signup or checkout.</li><li>Order history and product preferences.</li><li>Cookies and basic usage analytics.</li></ul><h3>How We Use Your Information</h3><ul><li>To process and deliver your orders.</li><li>To send order updates via SMS, WhatsApp or email.</li><li>To improve our products and customer service.</li></ul><h3>Sharing</h3><p>We do not sell your data. We share information only with delivery partners and payment gateways as needed to fulfil your order.</p><h3>Contact</h3><p>For privacy questions, contact us at 8252487551.</p>'),
+ '<h2>Privacy Policy</h2><p>At Satyam Gold (Satyam Food Product), we respect your privacy. This policy explains what information we collect and how we use it.</p><h3>Information We Collect</h3><ul><li>Name, mobile number, email and address provided during signup or checkout.</li><li>Order history and product preferences.</li><li>Cookies and basic usage analytics.</li></ul><h3>How We Use Your Information</h3><ul><li>To process and deliver your orders.</li><li>To send order updates via SMS, WhatsApp or email.</li><li>To improve our products and customer service.</li></ul><h3>Sharing</h3><p>We do not sell your data. We share information only with delivery partners and payment gateways as needed to fulfil your order.</p><h3>Contact</h3><p>For privacy questions or to request deletion of your account and personal data, email us at info.satyamgold@gmail.com or call 8252487551.</p>'),
 
 ('terms',
  'Terms & Conditions',
@@ -281,7 +289,7 @@ INSERT INTO policy_pages (page_key, title, content) VALUES
 
 ('contact',
  'Contact Us',
- '<h2>Contact Us</h2><p><strong>Legal Entity:</strong> Satyam Gold is a brand owned and operated by Satyam Food Product.</p><p><strong>Address:</strong> Bidyadhar, Khagaria, Bihar - 851204<br><strong>Phone / WhatsApp:</strong> 8252487551<br><strong>Email:</strong> satyamgold@gmail.com</p><p>You can also contact us via the website contact form or WhatsApp.</p>')
+ '<h2>Contact Us</h2><p><strong>Legal Entity:</strong> Satyam Gold is a brand owned and operated by Satyam Food Product.</p><p><strong>Address:</strong> Bidyadhar, Khagaria, Bihar - 851204<br><strong>Phone / WhatsApp:</strong> 8252487551<br><strong>Email:</strong> info.satyamgold@gmail.com</p><p>You can also contact us via the website contact form or WhatsApp.</p>')
 ON CONFLICT (page_key) DO NOTHING;
 
 -- Update About / Contact / Privacy / Refund / Return / Shipping content for re-runs (Vidhyadhar -> Bidyadhar)

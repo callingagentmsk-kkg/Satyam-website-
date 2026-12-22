@@ -150,6 +150,12 @@
         <h3>Branding & Logo</h3>
         <div class="field"><label>Site Name</label><input id="setSiteName"></div>
         <div class="field"><label>Logo URL</label><input id="setLogo" placeholder="https://..."><div id="logoPreview" style="margin-top:6px"></div></div>
+        <div class="field"><label>Favicon (browser tab icon)</label>
+          <input id="setFavicon" placeholder="https://... (image URL) ya neeche se upload karein">
+          <input type="file" id="setFaviconFile" accept="image/png,image/x-icon,image/jpeg,image/svg+xml,image/webp" style="margin-top:6px">
+          <div id="faviconPreview" style="margin-top:6px"></div>
+          <small style="color:#6b7280">Square image (PNG/ICO, 64x64 ya 512x512) best rehti hai. Max 300KB. Save Settings dabana na bhulein.</small>
+        </div>
         <div class="field"><label>Hero Tagline</label><input id="setHeroTag"></div>
         <div class="field"><label>Footer Tagline (short line under brand)</label><input id="setFooterTag"></div>
         <div class="field"><label>Footer Copyright Text</label><input id="setFooter"></div>
@@ -225,6 +231,7 @@
         </div>
         <div class="field"><label>Email</label><input id="setEmail"></div>
         <div class="field"><label>Business Address</label><input id="setAddr"></div>
+        <div class="field"><label>GSTIN <small style="color:#6b7280">(footer Contact me 5th line me dikhega; khali chhodo to hide)</small></label><input id="setGSTIN" placeholder="10DWFPD7233G1Z1"></div>
         <div class="field"><label>Legal Entity Name</label><input id="setLegal"></div>
         <div class="field"><label>Google Map Embed URL <small style="color:#6b7280">(use Google Maps → Share → Embed iframe → src URL)</small></label><input id="setMap" placeholder="https://www.google.com/maps?q=...&output=embed"></div>
       </div>

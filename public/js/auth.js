@@ -251,5 +251,17 @@ window.getCachedSettings = async function (forceRefresh = false) {
   const obj = {};
   (data || []).forEach(r => obj[r.setting_key] = r.setting_value);
   _settingsCache = obj;
+  applyFavicon(obj.favicon_url);
   return obj;
 };
+
+// Apply favicon set from admin panel (Settings -> Favicon)
+function applyFavicon(url) {
+  if (!url) return;
+  document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach(l => l.remove());
+  ['icon', 'apple-touch-icon'].forEach(rel => {
+    const l = document.createElement('link');
+    l.rel = rel; l.href = url;
+    document.head.appendChild(l);
+  });
+}
