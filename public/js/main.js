@@ -38,7 +38,7 @@ async function renderHeader() {
     </div>
   `;
 
-  document.getElementById('cartBtn').onclick = openCartDrawer;
+  document.getElementById('cartBtn').onclick = () => (window.SGPickup ? SGPickup.openCart() : openCartDrawer());
   if (customer) {
     document.getElementById('profileBtn').onclick = openProfileMenu;
   } else {
@@ -317,7 +317,7 @@ async function renderProducts() {
   }
   grid.innerHTML = _allProducts.map(productCardHTML).join('');
 
-  grid.addEventListener('click', onProductClick);
+  grid.onclick = onProductClick;
 }
 
 async function onProductClick(e) {
@@ -330,12 +330,11 @@ async function onProductClick(e) {
   const action = e.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
 
-  if (action === 'add') {
-    SG.addToCart(product, 1);
-    SG.toast('Added to cart', 'success');
-  } else if (action === 'buy') {
-    SG.addToCart(product, 1);
-    openCheckout();
+  if (action === 'add' || action === 'buy') {
+    const btn = e.target.closest('[data-action]');
+    if (window.SGPickup) await SGPickup.addProduct(product, btn, action === 'buy');
+    else if (!SG.getCustomer()) { SG.toast('Pehle login kijiye', 'info'); openLoginModal(); }
+    else { SG.addToCart(product, 1); SG.toast('Added to cart', 'success'); if (action === 'buy') openCheckout(); }
   } else if (action === 'bulk') {
     const settings = await getCachedSettings();
     const wa = (settings.whatsapp_number || '8252487551').replace(/\D/g, '');
@@ -467,6 +466,8 @@ async function openCheckout() {
     openLoginModal();
     return;
   }
+  // Shopkeeper: no address form -> pickup cart with direct Confirm Order
+  if (SG.getShop() && window.SGPickup) { SGPickup.openCart(); return; }
   customer = await SGAuth.refreshCustomer() || customer;
 
   const total = SG.cartTotal();
@@ -669,6 +670,16 @@ function setupScrollReveal() {
   }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
   targets.forEach(el => io.observe(el));
 }
+
+// ----- After login: continue the pending "Add to cart" -----
+SG.afterLogin = async function () {
+  const pend = SG.pendingAdd; SG.pendingAdd = null;
+  if (!pend) return;
+  if (!_allProducts.length) await renderProducts();
+  const p = _allProducts.find(x => x.id === pend.id);
+  if (!p) return;
+  setTimeout(() => window.SGPickup && SGPickup.addProduct(p, document.querySelector(`.sg-card[data-id="${p.id}"] [data-action="add"]`), pend.buy), 700);
+};
 
 // ----- INIT -----
 document.addEventListener('DOMContentLoaded', async () => {

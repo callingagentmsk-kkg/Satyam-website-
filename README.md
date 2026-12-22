@@ -52,6 +52,20 @@ Open http://localhost:3000
 
 ---
 
+## 🚚 Pickup / Dukaandaar update (v3.0)
+
+**Run once in Supabase SQL Editor:** `supabase/pickup_update.sql` (creates `pickup_routes`, `areas`, `shopkeepers`, and extra order columns).
+
+- **Login first**: ADD TO CART / BUY NOW pe login nahi hai to pehle login popup aata hai; login ke baad wahi product apne aap cart me jata hai.
+- **Normal customer** -> bike delivery animation (cart me bike par parcel load hote hain) + normal checkout.
+- **Dukaandaar** (admin ne banaya, mobile number se match) -> Mahindra pickup animation. Atta (A) / Sattu (S) / Besan (B) / Chokar (C) alag rang ki bori. Cart me add karte hi bori udkar pickup me girti hai.
+- Pickup me **us route ka pehle se aaya hua load** (area-wise sab dukaandaaron ka open orders) pehle se bhara dikhta hai. Pickup full hote hi **FULL** stamp + **naya Pickup #2** aata hai.
+- Dukaandaar ko address/area nahi poochha jata: **Confirm Order** dabate hi order ho jata hai (COD), order me area/route/bori/pickup no. save hota hai. Order ke baad pickup gaadi nikalti hai.
+- **Admin (/avinash)**: `Dukaandaar` (naam, mobile, address, area), `Area & Routes` (route capacity = ek pickup me kitni bori, area ko route se jodna), `Pickup Planner` (route-wise live load + Dispatch), Product me `Pickup load units`.
+- Order **Shipped** hote hi wo pickup load se hat jata hai (open = Pending/Accepted/Packed).
+
+---
+
 ## ✨ Features Implemented
 
 ### 🛍️ Customer Website

@@ -12,6 +12,7 @@
   <link rel="manifest" href="/site.webmanifest">
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/pickup.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -48,7 +49,12 @@
       <div class="nav-section"><span class="txt">Sales</span></div>
       <button data-tab="orders"><span class="ico">📦</span><span class="txt">Orders</span></button>
       <button data-tab="customers"><span class="ico">👥</span><span class="txt">Customers</span></button>
+      <button data-tab="shopkeepers"><span class="ico">🏪</span><span class="txt">Dukaandaar</span></button>
       <button data-tab="messages"><span class="ico">✉️</span><span class="txt">Messages</span></button>
+
+      <div class="nav-section"><span class="txt">Pickup / Route</span></div>
+      <button data-tab="planner"><span class="ico">🚚</span><span class="txt">Pickup Planner</span></button>
+      <button data-tab="routes"><span class="ico">🗺️</span><span class="txt">Area &amp; Routes</span></button>
 
       <div class="nav-section"><span class="txt">Catalog</span></div>
       <button data-tab="products"><span class="ico">🛍️</span><span class="txt">Products</span></button>
@@ -121,6 +127,49 @@
           <input id="custSearch" placeholder="Search by phone or name" style="flex:1;padding:8px;border:1px solid #d1d5db;border-radius:6px">
         </div>
         <div style="overflow-x:auto"><table id="customersTable"></table></div>
+      </div>
+    </section>
+
+    <!-- Shopkeepers -->
+    <section id="tab-shopkeepers" class="tab-content">
+      <div class="admin-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <h3>Dukaandaar (Shopkeepers)</h3>
+          <button class="btn btn-primary" onclick="openShopForm()">+ Add Dukaandaar</button>
+        </div>
+        <p style="font-size:12px;color:#64748b;margin-bottom:10px">Yahan jis mobile number se dukaandaar banayenge, wahi number se login karne par wo seedha <b>Pickup</b> mode me jayega - address / area dobara nahi poochha jayega.</p>
+        <input id="shopSearch" placeholder="Search name / phone / area" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-bottom:10px">
+        <div style="overflow-x:auto"><table id="shopsTable"></table></div>
+      </div>
+    </section>
+
+    <!-- Pickup Planner -->
+    <section id="tab-planner" class="tab-content">
+      <div class="admin-card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+          <h3 style="flex:1">Route-wise Pickup Load (live)</h3>
+          <button class="btn btn-primary" id="plRefresh">🔄 Refresh</button>
+        </div>
+        <p style="font-size:12px;color:#64748b">Har route ke open orders (Pending / Accepted / Packed) pickup me bori-wise dikhte hain. Pickup full hote hi naya pickup dikhta hai. Order <b>Shipped</b> karte hi wo pickup se nikal jata hai.</p>
+      </div>
+      <div id="plistWrap" class="pk-admin-grid" style="margin-top:14px"></div>
+    </section>
+
+    <!-- Areas & Routes -->
+    <section id="tab-routes" class="tab-content">
+      <div class="admin-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <h3>🚚 Routes / Pickups <small style="color:#64748b;font-weight:400">(ek route = ek pickup gadi; capacity = ek pickup me kitni bori)</small></h3>
+          <button class="btn btn-primary" onclick="openRouteForm()">+ Add Route</button>
+        </div>
+        <div style="overflow-x:auto"><table id="routesTable"></table></div>
+      </div>
+      <div class="admin-card" style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <h3>📍 Areas <small style="color:#64748b;font-weight:400">(kaun sa area kis route me jata hai)</small></h3>
+          <button class="btn btn-primary" onclick="openAreaForm()">+ Add Area</button>
+        </div>
+        <div style="overflow-x:auto"><table id="areasTable"></table></div>
       </div>
     </section>
 
@@ -285,6 +334,8 @@
 </div>
 
 <script src="/js/config.js"></script>
+<script src="/js/pickup.js"></script>
 <script src="/avinash/admin.js"></script>
+<script src="/avinash/admin-pickup.js"></script>
 </body>
 </html>

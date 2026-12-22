@@ -82,7 +82,8 @@ function switchTab(name) {
   document.getElementById('pageTitle').textContent = ({
     dashboard: 'Dashboard', orders: 'Orders', products: 'Products', customers: 'Customers',
     hero: 'Hero Slides', pages: 'Pages / Policies', settings: 'Site Settings',
-    messages: 'Contact Messages', account: 'Change Password'
+    messages: 'Contact Messages', account: 'Change Password',
+    shopkeepers: 'Dukaandaar', planner: 'Pickup Planner', routes: 'Area & Routes'
   })[name] || name;
 
   if (name === 'dashboard') loadDashboard();
@@ -93,6 +94,9 @@ function switchTab(name) {
   if (name === 'pages') loadPages();
   if (name === 'settings') loadSettings();
   if (name === 'messages') loadMessages();
+  if (name === 'shopkeepers' && window.loadShops) loadShops();
+  if (name === 'planner' && window.loadPlanner) loadPlanner();
+  if (name === 'routes' && window.loadRoutes) loadRoutes();
 }
 
 // ============================================================
@@ -148,13 +152,14 @@ async function loadOrders() {
 
   tbl.innerHTML = `
     <thead><tr>
-      <th>Order #</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th><th>Actions</th>
+      <th>Order #</th><th>Customer</th><th>Area / Route</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th><th>Actions</th>
     </tr></thead>
     <tbody>
       ${_orders.map(o => `
         <tr>
           <td><b>${o.order_number}</b></td>
           <td>${escapeHtml(o.customer_name)}<br><small style="color:#6b7280">${o.customer_phone}</small></td>
+          <td>${o.customer_type === 'shopkeeper' ? `<span class="badge b-accepted">🏪 ${escapeHtml(o.shop_name || '')}</span><br>` : ''}<small>${escapeHtml(o.area_name || '-')}${o.route_name ? '<br>🚚 ' + escapeHtml(o.route_name) + (o.pickup_no ? ' #' + o.pickup_no : '') : ''}${o.bags ? '<br>' + o.bags + ' bori' : ''}</small></td>
           <td>${(o.items || []).map(i => `${escapeHtml(i.name)} ×${i.qty}`).join('<br>')}</td>
           <td><b>${money(o.total)}</b></td>
           <td>${o.payment_method}</td>
@@ -292,6 +297,7 @@ window.openProductForm = function (id) {
             </div>
             <div class="field"><label>Sort Order</label><input id="pfSort" type="number" value="${p.sort_order || 0}"></div>
           </div>
+          <div class="field"><label>Pickup load units <small style="color:#6b7280">(1 qty = kitni bori jagah leta hai; default 1)</small></label><input id="pfLoad" type="number" step="0.5" min="0.5" value="${p.load_units || 1}"></div>
           <div class="field"><label>Loved by - Base Count <small style="color:#6b7280">(initial display, e.g. 1500 = "1.5k")</small></label><input id="pfLoved" type="number" value="${p.loved_by_base || 0}"></div>
         </div>
         <div class="modal-footer">
@@ -315,6 +321,7 @@ window.saveProduct = async function (id) {
     in_stock: pfStock.value === 'true',
     sort_order: parseInt(pfSort.value) || 0,
     loved_by_base: parseInt(pfLoved.value) || 0,
+    load_units: parseFloat(pfLoad.value) || 1,
     updated_at: new Date().toISOString()
   };
   if (!obj.name) { toast('Name is required', 'error'); return; }

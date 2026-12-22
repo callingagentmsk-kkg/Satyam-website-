@@ -14,7 +14,7 @@ window.SGAuth = {
     return await res.json();
   },
 
-  async registerOrLogin(phone, name, email) {
+  async registerOrLogin(phone, name, email, shop) {
     const { data: existing } = await sb
       .from('customers')
       .select('*')
@@ -24,7 +24,8 @@ window.SGAuth = {
     let customer;
     if (existing) {
       const upd = { last_login: new Date().toISOString() };
-      if (name && !existing.name) upd.name = name;
+      if (shop) { upd.name = name; if (shop.address) upd.default_address = shop.address; if (shop.pincode) upd.default_pincode = shop.pincode; if (shop.ward) upd.default_ward = shop.ward; }
+      else if (name && !existing.name) upd.name = name;
       if (email && !existing.email) upd.email = email;
       const { data, error } = await sb
         .from('customers')
@@ -41,6 +42,9 @@ window.SGAuth = {
           phone,
           name: name || 'Customer',
           email: email || null,
+          default_address: shop ? shop.address : null,
+          default_pincode: shop ? shop.pincode : null,
+          default_ward: shop ? shop.ward : null,
           last_login: new Date().toISOString()
         })
         .select()
@@ -51,6 +55,19 @@ window.SGAuth = {
 
     SG.setCustomer(customer);
     return customer;
+  },
+
+  // Is this mobile number a shopkeeper created by admin? (active only)
+  async findShop(phone) {
+    const { data } = await sb.from('shopkeepers').select('*').eq('phone', phone).eq('active', true).maybeSingle();
+    return data || null;
+  },
+  async refreshShop() {
+    const c = SG.getCustomer();
+    if (!c) { SG.setShop(null); return null; }
+    const shop = await SGAuth.findShop(c.phone);
+    SG.setShop(shop);
+    return shop;
   },
 
   logout() {
@@ -158,14 +175,7 @@ window.openLoginModal = async function () {
           return;
         }
 
-        const { data: existing } = await sb.from('customers').select('*').eq('phone', verifiedPhone).maybeSingle();
-        if (existing && existing.name) {
-          await SGAuth.registerOrLogin(verifiedPhone, existing.name);
-          SG.toast(`Welcome back, ${existing.name}!`, 'success');
-          overlay.remove();
-        } else {
-          renderName();
-        }
+        await afterVerified(verifiedPhone);
       } catch (err) {
         console.error(err);
         SG.toast('Verification failed: ' + err.message, 'error');
@@ -190,17 +200,35 @@ window.openLoginModal = async function () {
         const ph = (document.getElementById('manualPhone').value || '').replace(/\D/g, '').slice(-10);
         if (ph.length !== 10) { SG.toast('Enter a valid 10-digit number', 'error'); return; }
         verifiedPhone = ph;
-        const { data: existing } = await sb.from('customers').select('*').eq('phone', ph).maybeSingle();
-        if (existing && existing.name) {
-          await SGAuth.registerOrLogin(ph, existing.name);
-          SG.toast(`Welcome back, ${existing.name}!`, 'success');
-          overlay.remove();
-        } else {
-          renderName();
-        }
+        await afterVerified(ph);
       };
     }
   };
+
+  // After phone is verified: shopkeeper -> auto login (no name/address asked); else normal customer flow
+  const afterVerified = async (phone) => {
+    verifiedPhone = phone;
+    const shop = await SGAuth.findShop(phone);
+    if (shop) {
+      SG.setShop(shop);
+      await SGAuth.registerOrLogin(phone, shop.owner_name || shop.shop_name, null, shop);
+      SG.toast(`Namaste ${shop.shop_name}! 🚚`, 'success');
+      overlay.remove();
+      onLoggedIn();
+      return;
+    }
+    SG.setShop(null);
+    const { data: existing } = await sb.from('customers').select('*').eq('phone', phone).maybeSingle();
+    if (existing && existing.name) {
+      await SGAuth.registerOrLogin(phone, existing.name);
+      SG.toast(`Welcome back, ${existing.name}!`, 'success');
+      overlay.remove();
+      onLoggedIn();
+    } else {
+      renderName();
+    }
+  };
+  const onLoggedIn = () => { if (window.SG && SG.afterLogin) SG.afterLogin(); };
 
   const renderName = () => {
     stage = 'name';
@@ -229,6 +257,7 @@ window.openLoginModal = async function () {
         await SGAuth.registerOrLogin(verifiedPhone, name);
         SG.toast(`Welcome, ${name}! 🎉`, 'success');
         overlay.remove();
+        onLoggedIn();
       } catch (e) {
         SG.toast(e.message, 'error');
         btn.disabled = false; btn.textContent = 'Continue Shopping →';

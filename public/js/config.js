@@ -47,8 +47,18 @@ window.SG = {
   },
   setCustomer(c) {
     if (c) localStorage.setItem('sg_customer', JSON.stringify(c));
-    else localStorage.removeItem('sg_customer');
+    else { localStorage.removeItem('sg_customer'); localStorage.removeItem('sg_shop'); }
     document.dispatchEvent(new CustomEvent('sg:auth-changed'));
+  },
+
+  // Shopkeeper (dukaandaar) session - created by admin, matched by mobile number
+  getShop() {
+    try { return JSON.parse(localStorage.getItem('sg_shop') || 'null'); }
+    catch (_) { return null; }
+  },
+  setShop(s) {
+    if (s) localStorage.setItem('sg_shop', JSON.stringify(s));
+    else localStorage.removeItem('sg_shop');
   },
 
   // Cart in localStorage
@@ -73,6 +83,7 @@ window.SG = {
         mrp: Number(product.mrp),
         weight: product.weight || '1 kg',
         image_url: product.image_url,
+        load_units: Number(product.load_units) || 1,
         qty: qty
       });
     }
@@ -98,6 +109,7 @@ window.SG = {
 
   // Toast helper
   toast(msg, type = 'info') {
+    document.querySelectorAll('.sg-toast').forEach(x => x.remove());
     const t = document.createElement('div');
     t.className = `sg-toast sg-toast-${type}`;
     t.textContent = msg;
