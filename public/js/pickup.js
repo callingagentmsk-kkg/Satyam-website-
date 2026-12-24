@@ -17,6 +17,7 @@
   ];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const DEFAULT_CAP = 50;   // used when an area has no route (area-wise own pickup)
 
   // ---------- product -> sack kind ----------
   function kindOf(name, id) {
@@ -124,12 +125,13 @@
       if (i >= cap) { cells += '<span class="pk-slot off"></span>'; continue; }
       const b = t.bags[i];
       if (!b) { cells += '<span class="pk-slot"></span>'; continue; }
-      let cls = 'pk-sack ' + (b.mine ? 'mine' : 'old'), d = '';
+      const sameArea = !b.mine && o.myArea && Number(b.area_id) === Number(o.myArea);
+      let cls = 'pk-sack ' + (b.mine ? 'mine' : 'old') + (sameArea ? ' area' : ''), d = '';
       if (b.mine) {
         const ord = mineIdxStart + (t.bags.slice(0, i).filter(x => x.mine).length);
         if (ord >= st.mine) { cls += ' drop'; d = `--d:${Math.min(1.4, (ord - st.mine) * 0.05).toFixed(2)}s;`; }
       } else if (first || isNew) { cls += ' pop'; d = `--d:${Math.min(.7, i * 0.012).toFixed(2)}s;`; }
-      const tip = b.mine ? `Aapka ${b.k.name}` : `${b.k.name}${b.shop_name ? ' - ' + b.shop_name : ''}${b.area_name ? ' (' + b.area_name + ')' : ''}`;
+      const tip = b.mine ? `Aapka ${b.k.name}` : (o.admin ? `${b.k.name}${b.shop_name ? ' - ' + b.shop_name : ''}${b.area_name ? ' (' + b.area_name + ')' : ''}` : `${b.k.name} (${sameArea ? 'aapke area ka' : 'dusre dukaandaar ka'})`);
       cells += `<b class="${cls}" style="--c:${b.k.color};${d}" title="${esc(tip)}"><i>${esc(b.k.label)}</i></b>`;
     }
     const tag = full ? '<span class="pk-tag">FULL ✔</span>'
@@ -148,14 +150,22 @@
       ${full ? '<div class="pk-stamp">FULL</div>' : ''}
     </div>`;
   }
-  function legendHTML(trucks, showAreas) {
-    const kinds = {}, areas = {};
+  // opt === true / {admin:true}  -> admin (area names)   |  {myArea:id} -> shopkeeper (no other area names)
+  function legendHTML(trucks, opt) {
+    const admin = opt === true || !!(opt && opt.admin), myArea = opt && opt.myArea;
+    const kinds = {}, areas = {}; let same = 0, other = 0;
     trucks.forEach(t => t.bags.forEach(b => {
       const x = kinds[b.k.key] || (kinds[b.k.key] = { k: b.k, n: 0 }); x.n++;
-      if (!b.mine && b.area_name) areas[b.area_name] = (areas[b.area_name] || 0) + 1;
+      if (b.mine) return;
+      if (admin) { if (b.area_name) areas[b.area_name] = (areas[b.area_name] || 0) + 1; }
+      else if (myArea) { Number(b.area_id) === Number(myArea) ? same++ : other++; }
     }));
     let h = Object.values(kinds).map(x => `<span class="pk-chip" style="--c:${x.k.color}"><em>${esc(x.k.label)}</em>${esc(x.k.name)} ${x.n}</span>`).join('');
-    if (showAreas) h += Object.entries(areas).map(([a, n]) => `<span class="pk-chip area">📍 ${esc(a)}: ${n}</span>`).join('');
+    if (admin) h += Object.entries(areas).map(([a, n]) => `<span class="pk-chip area">📍 ${esc(a)}: ${n}</span>`).join('');
+    else {
+      if (same) h += `<span class="pk-chip area"><span class="pk-dot"></span>Aapke area ke dukaandaar: ${same}</span>`;
+      if (other) h += `<span class="pk-chip area">🚚 Isi pickup ke aur dukaandaar: ${other}</span>`;
+    }
     return h ? `<div class="pk-legend">${h}</div>` : '';
   }
 
@@ -187,13 +197,17 @@
   // ---------- state / data ----------
   const S = { ctx: null, ctxAt: 0, ctxKey: '', busy: null };
 
-  async function fetchLoad(routeId) {
-    const { data } = await sb.from('orders')
-      .select('id,order_number,items,bags,shop_name,area_name,created_at,status,customer_name,pickup_no')
-      .eq('route_id', routeId).in('status', OPEN).order('created_at', { ascending: true });
+  // g = {routeId} -> whole pickup (many areas)   |   {areaId} -> area with no route (own pickup)
+  async function fetchLoad(g) {
+    if (typeof g === 'number') g = { routeId: g };
+    let q = sb.from('orders')
+      .select('id,order_number,items,bags,shop_name,area_id,area_name,created_at,status,customer_name,pickup_no')
+      .in('status', OPEN).order('created_at', { ascending: true });
+    q = g.routeId ? q.eq('route_id', g.routeId) : q.eq('area_id', g.areaId).is('route_id', null);
+    const { data } = await q;
     const out = [];
     (data || []).forEach(o => {
-      const meta = { order_id: o.id, shop_name: o.shop_name || o.customer_name, area_name: o.area_name };
+      const meta = { order_id: o.id, shop_name: o.shop_name || o.customer_name, area_name: o.area_name, area_id: o.area_id };
       let bags = bagsFromItems(o.items, meta);
       const want = Number(o.bags) || 0;
       while (bags.length < want) bags.push(Object.assign({ k: { key: 'x', label: '•', name: 'Maal', color: '#64748b' } }, meta));
@@ -216,8 +230,11 @@
         area = r.data || null;
         route = area && area.pickup_routes && area.pickup_routes.active !== false ? area.pickup_routes : null;
       }
-      if (route) existing = (await fetchLoad(route.id)).bags;
-      S.ctx = { shop, area, route, existing, cap: route ? Number(route.capacity) || 50 : 0 };
+      // pickup group: the route (several areas together) or, if the area has no route, the area itself
+      const group = area ? (route ? { routeId: route.id } : { areaId: area.id }) : null;
+      if (group) existing = (await fetchLoad(group)).bags;
+      S.ctx = { shop, area, route, group, existing, cap: area ? (route ? Number(route.capacity) || DEFAULT_CAP : Number(area.own_capacity) || DEFAULT_CAP) : 0,
+        vehicle: (route && route.vehicle_name) || 'Mahindra Pickup' };
       S.ctxAt = Date.now(); S.ctxKey = key; S.busy = null;
       return S.ctx;
     })();
@@ -230,7 +247,7 @@
     const shop = SG.getShop && SG.getShop();
     if (!shop || !document.getElementById('sgHeader')) { if (el) el.remove(); return; }
     const ctx = await getCtx();
-    if (!ctx || !ctx.route) { if (el) el.remove(); return; }
+    if (!ctx || !ctx.area) { if (el) el.remove(); return; }
     const mine = cartBags();
     const trucks = buildTrucks(ctx.existing, mine, ctx.cap);
     const { shown } = pickDisplay(trucks, ctx.cap, mine.length > 0);
@@ -243,7 +260,7 @@
       el.onclick = () => openCart();
       document.body.appendChild(el);
     }
-    el.innerHTML = `<div class="pk-mini-top"><span>🚚 <b>Pickup #${t.no}</b> · ${esc(ctx.route.name)} · <b>${t.bags.length}/${ctx.cap}</b> bori${myHere ? ` <small>(aapke ${myHere})</small>` : ''}</span><span class="go">${mine.length ? 'Order ▸' : 'Dekho ▸'}</span></div>
+    el.innerHTML = `<div class="pk-mini-top"><span>🚚 <b>Pickup #${t.no}</b> · ${esc(ctx.area.name)} · <b>${t.bags.length}/${ctx.cap}</b>${myHere ? ` <small>(aapke ${myHere})</small>` : ''}</span><span class="go">${mine.length ? 'Order ▸' : 'Dekho ▸'}</span></div>
       <div class="pk-mini-road"><div class="pk-mini-fill" data-w="${pct}"></div><div class="pk-mini-truck" data-w="${pct}">${MINI_SVG}</div></div>`;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const f = el.querySelector('.pk-mini-fill'), tr = el.querySelector('.pk-mini-truck');
@@ -253,6 +270,17 @@
   }
 
   // ---------- homepage pickup section (shopkeepers) ----------
+  function paintHomeNote(sec, shown, ctx) {
+    const t = shown[0], last = shown[shown.length - 1], left = Math.max(0, ctx.cap - t.bags.length);
+    const sameN = ctx.existing.filter(b => Number(b.area_id) === Number(ctx.area.id)).length;
+    const el = sec.querySelector('#pkHomeNote'); if (!el) return;
+    el.className = 'pk-note' + (shown.length > 1 ? ' good' : '');
+    el.innerHTML = (sameN ? `Aapke area ke dukaandaaron ka <b>${sameN}</b> bori pehle se load hai. ` : '')
+      + (shown.length > 1
+        ? `Pickup #${t.no} <b>FULL</b> ho gaya - aapka bacha maal <b>naye Pickup #${last.no}</b> me load ho raha hai 🚚`
+        : `Aapka <b>Pickup #${t.no}</b> abhi <b>${t.bags.length}/${ctx.cap}</b> bhar chuka hai - <b>${left}</b> bori ki jagah khali. Product me <b>ADD</b> dabate hi bori pickup me chadhti dikhegi.`);
+  }
+
   async function refreshHome() {
     const sec = document.getElementById('sgPickupSection');
     if (!sec) return;
@@ -260,8 +288,8 @@
     if (!shop) { sec.style.display = 'none'; sec.innerHTML = ''; sec._pk = null; return; }
     const ctx = await getCtx(true);
     sec.style.display = '';
-    if (!ctx.route) {
-      sec.innerHTML = `<div class="pk-note warn">Namaste <b>${esc(shop.shop_name)}</b>! Aapka area abhi kisi pickup route se jodha nahi gaya. Admin se sampark karein.</div>`;
+    if (!ctx.area) {
+      sec.innerHTML = `<div class="pk-note warn">Namaste <b>${esc(shop.shop_name)}</b>! Aapka area abhi set nahi hai. Admin se sampark karein.</div>`;
       return;
     }
     const mine = cartBags();
@@ -269,19 +297,22 @@
     const { shown, prevFull } = pickDisplay(trucks, ctx.cap, mine.length > 0);
     if (!sec.querySelector('#pkHomeScene')) {
       sec.innerHTML = `<h2>🚚 Aapka Pickup</h2>
-        <div class="pk-scene"><div class="pk-scene-title">Namaste <b>${esc(shop.shop_name)}</b> <span class="pk-pill">📍 ${esc(ctx.area ? ctx.area.name : '')}</span><span class="pk-pill">${esc(ctx.route.vehicle_name || 'Pickup')} · ${esc(ctx.route.name)}</span></div>
+        <div class="pk-scene"><div class="pk-scene-title">Namaste <b>${esc(shop.shop_name)}</b> <span class="pk-pill">📍 ${esc(ctx.area ? ctx.area.name : '')}</span><span class="pk-pill">${esc(ctx.vehicle)}</span></div>
         <div id="pkHomePrev"></div><div id="pkHomeScene"></div></div><div id="pkHomeLegend"></div><div class="pk-note" id="pkHomeNote"></div>`;
     }
     const scene = sec.querySelector('#pkHomeScene');
-    renderScene(scene, shown, { cap: ctx.cap, vehicle: ctx.route.vehicle_name });
+    renderScene(scene, shown, { cap: ctx.cap, myArea: ctx.area.id });
     sec.querySelector('#pkHomePrev').innerHTML = prevFull ? `<div class="pk-prevfull">✔ Pickup #1${prevFull > 1 ? '–#' + prevFull : ''} pehle hi FULL ho kar nikal chuka. Naya maal agle pickup me jayega.</div>` : '';
-    sec.querySelector('#pkHomeLegend').innerHTML = legendHTML(shown, true);
-    const t = shown[0], left = Math.max(0, ctx.cap - t.bags.length);
-    sec.querySelector('#pkHomeNote').innerHTML = `Aapke route <b>${esc(ctx.route.name)}</b> ka <b>Pickup #${t.no}</b> abhi <b>${t.bags.length}/${ctx.cap}</b> bhar chuka hai - <b>${left}</b> bori ki jagah khali. Product me <b>ADD TO CART</b> dabate hi bori pickup me chadhti dikhegi.`;
+    sec.querySelector('#pkHomeLegend').innerHTML = legendHTML(shown, { myArea: ctx.area.id });
+    paintHomeNote(sec, shown, ctx);
   }
 
   // ---------- fly animation (add to cart) ----------
-  function fly(fromEl, product) {
+  function fly(fromEl, product, count) {
+    const n = Math.min(6, Math.max(1, Number(count) || 1));
+    for (let i = 0; i < n; i++) setTimeout(() => flyOne(fromEl, product), i * 110);
+  }
+  function flyOne(fromEl, product) {
     try {
       if (!fromEl || !fromEl.getBoundingClientRect || !document.body.animate) return;
       const isShop = !!(SG.getShop && SG.getShop());
@@ -319,7 +350,7 @@
           <button data-act="dec">−</button>
           ${shop ? `<input data-act="set" type="number" min="1" value="${it.qty}" style="width:58px;text-align:center;border:1px solid #d1d5db;border-radius:6px;padding:3px 2px;font-weight:700">` : `<span>${it.qty}</span>`}
           <button data-act="inc">+</button>
-          ${shop ? '<button data-act="inc10" style="font-size:11px;width:auto;padding:0 7px">+10</button><button data-act="inc50" style="font-size:11px;width:auto;padding:0 7px">+50</button>' : ''}
+          ${shop ? '<button data-act="inc10" style="font-size:11px;width:auto;padding:0 7px">+10</button><button data-act="inc20" style="font-size:11px;width:auto;padding:0 7px">+20</button><button data-act="inc50" style="font-size:11px;width:auto;padding:0 7px">+50</button>' : ''}
           <button class="rm" data-act="rm" title="Remove">🗑</button>
         </div>
       </div></div>`;
@@ -366,7 +397,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <span>${shop ? `<b>${bags}</b> bori · Total:` : 'Total:'}</span><b style="font-size:18px">${SG.money(total)}</b></div>
         ${shop
-          ? `<button class="sg-btn pk-confirm-btn" id="pkConfirm" style="width:100%" ${ctx && ctx.route ? '' : ''}>✅ Confirm Order (Cash on Delivery)</button>
+          ? `<button class="sg-btn pk-confirm-btn" id="pkConfirm" style="width:100%" >✅ Confirm Order (Cash on Delivery)</button>
              <p style="font-size:11px;color:#64748b;text-align:center;margin-top:6px">Address / area dobara nahi poochhenge - seedha order ho jayega.</p>`
           : `<button class="sg-btn sg-btn-primary" id="pkCheckout" style="width:100%">Proceed to Checkout</button>`}`;
       const cb = foot.querySelector('#pkCheckout');
@@ -376,20 +407,20 @@
     };
 
     function paintShopTop(top, cart, ctx) {
-      if (!ctx || !ctx.route) {
-        top.innerHTML = `<div class="pk-note warn">Aapka area (<b>${esc(ctx && ctx.area ? ctx.area.name : 'set nahi')}</b>) kisi pickup route se jodha nahi hai. Order ho jayega, admin pickup tay karega.</div>`;
+      if (!ctx || !ctx.area) {
+        top.innerHTML = `<div class="pk-note warn">Aapka area set nahi hai. Order ho jayega, admin pickup tay karega.</div>`;
         return;
       }
       const mine = cartBags(cart);
       const trucks = buildTrucks(ctx.existing, mine, ctx.cap);
       const { shown, prevFull } = pickDisplay(trucks, ctx.cap, true);
       if (!top.querySelector('.pk-scene')) {
-        top.innerHTML = `<div class="pk-scene"><div class="pk-scene-title"><span class="pk-shopbadge">🏪 ${esc(shop.shop_name)}</span><span class="pk-pill">📍 ${esc(ctx.area ? ctx.area.name : '')}</span><span class="pk-pill">${esc(ctx.route.vehicle_name || 'Pickup')} · ${esc(ctx.route.name)}</span></div>
+        top.innerHTML = `<div class="pk-scene"><div class="pk-scene-title"><span class="pk-shopbadge">🏪 ${esc(shop.shop_name)}</span><span class="pk-pill">📍 ${esc(ctx.area ? ctx.area.name : '')}</span><span class="pk-pill">${esc(ctx.vehicle)}</span></div>
           <div id="pkPrev"></div><div id="pkScene"></div></div><div id="pkLegend"></div><div id="pkNote"></div>`;
       }
-      const res = renderScene(top.querySelector('#pkScene'), shown, { cap: ctx.cap });
+      const res = renderScene(top.querySelector('#pkScene'), shown, { cap: ctx.cap, myArea: ctx.area.id });
       top.querySelector('#pkPrev').innerHTML = prevFull ? `<div class="pk-prevfull">✔ Pickup #1${prevFull > 1 ? '–#' + prevFull : ''} pehle se FULL (dusre dukaandaaron ka maal). Aapka maal <b>Pickup #${shown[0].no}</b> me.</div>` : '';
-      top.querySelector('#pkLegend').innerHTML = legendHTML(shown, true);
+      top.querySelector('#pkLegend').innerHTML = legendHTML(shown, { myArea: ctx.area.id });
       const t0 = shown[0], last = shown[shown.length - 1];
       let msg, cls = '';
       if (shown.length > 1) { msg = `Pickup #${t0.no} <b>FULL</b> ho gaya - bacha hua maal <b>naye Pickup #${last.no}</b> me load ho raha hai 🚚`; cls = 'good'; }
@@ -422,6 +453,7 @@
       const c = SG.getCart().find(i => i.id === id); const q = c ? c.qty : 1;
       if (act === 'inc') SG.updateCartQty(id, q + 1);
       if (act === 'inc10') SG.updateCartQty(id, q + 10);
+      if (act === 'inc20') SG.updateCartQty(id, q + 20);
       if (act === 'inc50') SG.updateCartQty(id, q + 50);
       if (act === 'dec') q <= 1 ? SG.removeFromCart(id) : SG.updateCartQty(id, q - 1);
       if (act === 'rm') SG.removeFromCart(id);
@@ -446,7 +478,7 @@
       const ctx = await getCtx(true);                    // fresh load (someone may have ordered meanwhile)
       const mine = cartBags(cart);
       let pickupNo = null;
-      if (ctx.route) {
+      if (ctx.area) {
         const trucks = buildTrucks(ctx.existing, mine, ctx.cap);
         const t = trucks.find(x => x.bags.some(b => b.mine)); pickupNo = t ? t.no : 1;
       }
@@ -488,7 +520,7 @@
         <div class="pk-cab">${CAB_SVG}</div><i class="pk-wheel w1"></i><i class="pk-wheel w2"></i></div><div class="pk-road"></div></div></div>
       <h2>Order Confirm! ✅</h2>
       <p style="color:#6b7280">Order No: <b>${esc(order.order_number)}</b></p>
-      <p style="margin:8px 0"><b>${bags}</b> bori${pickupNo ? ` · <b>Pickup #${pickupNo}</b>` : ''}${ctx.route ? ` · ${esc(ctx.route.name)}` : ''}</p>
+      <p style="margin:8px 0"><b>${bags}</b> bori${pickupNo ? ` · <b>Pickup #${pickupNo}</b>` : ''}${ctx.area ? ` · ${esc(ctx.area.name)}` : ''}</p>
       <p style="margin:6px 0">Total: <b>${SG.money(order.total)}</b> (Cash on Delivery)</p>
       <p style="font-size:13px;color:#475569">Aapka maal pickup me load ho gaya. Hum <b>${esc(order.customer_phone)}</b> par sampark karenge.</p>
       <div style="display:flex;gap:8px;margin-top:16px"><a class="sg-btn sg-btn-outline" href="/pages/track.html?o=${esc(order.order_number)}">Track Order</a>
@@ -498,25 +530,79 @@
   }
 
   // ---------- wiring ----------
-  async function addProduct(product, fromEl, buyNow) {
+  async function addProduct(product, fromEl, buyNow, qty) {
+    qty = Math.max(1, Math.min(5000, parseInt(qty) || 1));
     if (!SG.getCustomer()) {
-      SG.pendingAdd = { id: product.id, buy: !!buyNow };
+      SG.pendingAdd = { id: product.id, buy: !!buyNow, qty };
       SG.toast('Cart me add karne se pehle login kijiye', 'info');
       openLoginModal();
       return false;
     }
-    SG.addToCart(product, 1);
+    SG.addToCart(product, qty);
     await sleep(60);
-    fly(fromEl, product);
-    SG.toast(`${product.name} cart me add hua`, 'success');
+    fly(fromEl, product, qty);
+    SG.toast(qty > 1 ? `${qty} × ${product.name} cart me add hua` : `${product.name} cart me add hua`, 'success');
     if (buyNow) { await sleep(500); window.openCheckout(); }
     return true;
+  }
+
+  // ---------- shopkeeper product card: quantity stepper + quick chips (replaces BULK ORDER) ----------
+  function shopActionsHTML(p) {
+    const inCart = (SG.getCart().find(i => i.id === p.id) || {}).qty || 0;
+    return `<div class="pk-qty" data-price="${Number(p.price) || 0}">
+      <div class="pk-qty-top"><span class="pk-qty-lbl">Kitni bori?</span><span class="pk-incart" ${inCart ? '' : 'hidden'}>🛒 Cart me: <b>${inCart}</b></span></div>
+      <div class="pk-stepper">
+        <button type="button" data-action="q-dec" aria-label="Kam karein">−</button>
+        <input class="pk-qty-in" type="number" inputmode="numeric" min="1" max="5000" value="1" aria-label="Quantity">
+        <button type="button" data-action="q-inc" aria-label="Zyada karein">+</button>
+      </div>
+      <div class="pk-chips">${[5, 10, 20, 50].map(n => `<button type="button" data-action="q-chip" data-n="${n}">+${n}</button>`).join('')}</div>
+      <div class="pk-qty-sum">1 bori · ${SG.money(p.price)}</div>
+    </div>
+    <div class="actions">
+      <button class="sg-btn sg-btn-primary pk-add" data-action="add">ADD <span class="pk-addn">1</span> BORI</button>
+      <button class="sg-btn sg-btn-outline" data-action="buy">BUY NOW</button>
+    </div>`;
+  }
+  function setQty(card, n, typing) {
+    const box = card && card.querySelector('.pk-qty'); if (!box) return 1;
+    n = Math.max(1, Math.min(5000, parseInt(n) || 1));
+    const inp = box.querySelector('.pk-qty-in');
+    if (!typing) inp.value = n;
+    const el = card.querySelector('.pk-addn');
+    if (el.textContent !== String(n)) { el.textContent = n; el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
+    box.querySelector('.pk-qty-sum').innerHTML = `<b>${n}</b> bori · ${SG.money((Number(box.dataset.price) || 0) * n)}`;
+    box.querySelectorAll('.pk-chips button').forEach(c => c.classList.toggle('on', Number(c.dataset.n) === n));
+    return n;
+  }
+  function cardQty(card) { const i = card && card.querySelector('.pk-qty-in'); return i ? Math.max(1, parseInt(i.value) || 1) : 1; }
+  function resetQty(card) { setQty(card, 1); }
+  function handleQty(action, card, btn) {
+    if (!['q-dec', 'q-inc', 'q-chip'].includes(action) || !card || !card.querySelector('.pk-qty-in')) return false;
+    let n = cardQty(card);
+    if (action === 'q-dec') n -= 1;
+    if (action === 'q-inc') n += 1;
+    if (action === 'q-chip') n += Number(btn.dataset.n) || 0;
+    setQty(card, n);
+    return true;
+  }
+  function updateCardBadges() {
+    document.querySelectorAll('.sg-card .pk-qty').forEach(box => {
+      const id = Number(box.closest('.sg-card').dataset.id);
+      const q = (SG.getCart().find(i => i.id === id) || {}).qty || 0;
+      const tag = box.querySelector('.pk-incart');
+      tag.hidden = !q; tag.querySelector('b').textContent = q;
+    });
   }
 
   function init() {
     if (!document.getElementById('sgHeader')) return;     // website only
     let lastCount = cartBagCount();
+    document.addEventListener('input', (e) => {
+      if (e.target.classList && e.target.classList.contains('pk-qty-in')) setQty(e.target.closest('.sg-card'), e.target.value, true);
+    });
     document.addEventListener('sg:cart-changed', () => {
+      updateCardBadges();
       const n = cartBagCount(); const grew = n > lastCount; lastCount = n;
       refreshMini(grew);
       if (document.getElementById('sgPickupSection')) refreshHomeLocal();
@@ -525,25 +611,28 @@
     setInterval(() => { if (!document.hidden && SG.getShop && SG.getShop()) { S.ctxAt = 0; refreshMini(); refreshHome(); } }, 30000);
     // pick up admin changes (new shopkeeper, area) made after last login
     (async () => {
+      const was = !!SG.getShop();
       if (window.SGAuth && SGAuth.refreshShop && SG.getCustomer()) await SGAuth.refreshShop();
+      if (was !== !!SG.getShop() && window.renderProducts) await renderProducts();   // card buttons differ for shopkeepers
       refreshMini(); refreshHome();
     })();
   }
   async function refreshHomeLocal() {        // cheap re-render (no refetch) when cart changes
     const sec = document.getElementById('sgPickupSection');
     if (!sec || !sec._pk && !sec.querySelector('#pkHomeScene')) return;
-    const ctx = S.ctx; if (!ctx || !ctx.route) return;
+    const ctx = S.ctx; if (!ctx || !ctx.area) return;
     const mine = cartBags();
     const trucks = buildTrucks(ctx.existing, mine, ctx.cap);
     const { shown, prevFull } = pickDisplay(trucks, ctx.cap, mine.length > 0);
-    renderScene(sec.querySelector('#pkHomeScene'), shown, { cap: ctx.cap });
-    sec.querySelector('#pkHomeLegend').innerHTML = legendHTML(shown, true);
+    renderScene(sec.querySelector('#pkHomeScene'), shown, { cap: ctx.cap, myArea: ctx.area.id });
+    sec.querySelector('#pkHomeLegend').innerHTML = legendHTML(shown, { myArea: ctx.area.id });
     sec.querySelector('#pkHomePrev').innerHTML = prevFull ? `<div class="pk-prevfull">✔ Pickup #1${prevFull > 1 ? '–#' + prevFull : ''} pehle hi FULL ho kar nikal chuka.</div>` : '';
+    paintHomeNote(sec, shown, ctx);
   }
 
   window.SGPickup = {
     OPEN, kindOf, bagsFromItems, buildTrucks, pickDisplay, renderScene, legendHTML, fetchLoad,
-    cartBags, cartBagCount, openCart, addProduct, fly, refreshMini, refreshHome, getCtx, init, esc, geom
+    cartBags, cartBagCount, openCart, addProduct, fly, shopActionsHTML, handleQty, cardQty, resetQty, updateCardBadges, refreshMini, refreshHome, getCtx, init, esc, geom
   };
   document.addEventListener('DOMContentLoaded', init);
 })();

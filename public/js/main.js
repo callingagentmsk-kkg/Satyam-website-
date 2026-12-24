@@ -255,6 +255,7 @@ function productCardHTML(p) {
   const lovedFmt = SG.formatLoved(totalLoved);
   const loved = _myLoves.has(p.id);
   const inStock = p.in_stock !== false;
+  const isShop = !!(window.SGPickup && SG.getShop());   // dukaandaar: quantity buttons, no WhatsApp bulk
 
   return `
     <div class="sg-card" data-id="${p.id}">
@@ -274,15 +275,15 @@ function productCardHTML(p) {
           <span class="heart">${loved ? SGIcons.heart : SGIcons.heartOutline}</span>
           <span>Loved by ${lovedFmt}</span>
         </div>
-        <div class="actions">
+        ${isShop && inStock ? SGPickup.shopActionsHTML(p) : `<div class="actions">
           ${inStock ? `
             <button class="sg-btn sg-btn-primary" data-action="add">ADD TO CART</button>
             <button class="sg-btn sg-btn-outline" data-action="buy">BUY NOW</button>
           ` : `
             <button class="sg-btn sg-btn-disabled" disabled>OUT OF STOCK</button>
           `}
-        </div>
-        <button class="sg-btn sg-btn-success bulk" data-action="bulk">${SGIcons.whatsapp} BULK ORDER</button>
+        </div>`}
+        ${isShop ? '' : `<button class="sg-btn sg-btn-success bulk" data-action="bulk">${SGIcons.whatsapp} BULK ORDER</button>`}
       </div>
     </div>
   `;
@@ -330,9 +331,13 @@ async function onProductClick(e) {
   const action = e.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
 
+  if (window.SGPickup && SGPickup.handleQty(action, card, e.target.closest('[data-action]'))) return;
   if (action === 'add' || action === 'buy') {
     const btn = e.target.closest('[data-action]');
-    if (window.SGPickup) await SGPickup.addProduct(product, btn, action === 'buy');
+    if (window.SGPickup) {
+      const ok = await SGPickup.addProduct(product, btn, action === 'buy', SGPickup.cardQty(card));
+      if (ok) SGPickup.resetQty(card);
+    }
     else if (!SG.getCustomer()) { SG.toast('Pehle login kijiye', 'info'); openLoginModal(); }
     else { SG.addToCart(product, 1); SG.toast('Added to cart', 'success'); if (action === 'buy') openCheckout(); }
   } else if (action === 'bulk') {
@@ -678,7 +683,7 @@ SG.afterLogin = async function () {
   if (!_allProducts.length) await renderProducts();
   const p = _allProducts.find(x => x.id === pend.id);
   if (!p) return;
-  setTimeout(() => window.SGPickup && SGPickup.addProduct(p, document.querySelector(`.sg-card[data-id="${p.id}"] [data-action="add"]`), pend.buy), 700);
+  setTimeout(() => window.SGPickup && SGPickup.addProduct(p, document.querySelector(`.sg-card[data-id="${p.id}"] [data-action="add"]`), pend.buy, pend.qty), 700);
 };
 
 // ----- INIT -----

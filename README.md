@@ -226,3 +226,11 @@ vercel --prod public
 ---
 
 © 2026 Satyam Gold — Brand owned and operated by Satyam Food Product.
+
+## 🚚 Area-wise Pickup (v3.1)
+- **Area-wise load**: same area ke pehle dukaandaar ka maal pickup me pehle se dikhta hai, naya order uske upar load hota hai.
+- **Admin > Area & Routes**: har area ya to **"Apna alag pickup"** (alag capacity `own_capacity`) ho sakta hai, ya kisi **Route** se jud sakta hai (5-6 areas ka ek shared pickup).
+- **Privacy**: dukaandaar ko sirf apna area/count dikhta hai, dusre area ke naam nahi. Admin ko sab dikhta hai.
+- **Overflow**: pickup full hone par order automatically Pickup #2 me jata hai.
+- **Dukaandaar card**: BULK ORDER (WhatsApp) hata diya; uski jagah quantity stepper (+/-) aur +5/+10/+20/+50 chips + "ADD n BORI".
+- **SQL**: Supabase SQL Editor me `supabase/pickup_update.sql` run karein (`areas.own_capacity` column ke liye zaroori).

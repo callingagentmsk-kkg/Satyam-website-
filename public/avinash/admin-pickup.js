@@ -54,9 +54,9 @@
     }).join('')}</tbody>` : '<tr><td>Koi route nahi - "+ Add Route" dabayein</td></tr>';
 
     $('areasTable').innerHTML = _areas.length ? `
-      <thead><tr><th>Area</th><th>Pincode</th><th>Route (pickup)</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Area</th><th>Pincode</th><th>Pickup</th><th>Status</th><th></th></tr></thead>
       <tbody>${_areas.map(a => `<tr><td><b>${E(a.name)}</b></td><td>${E(a.pincode || '')}</td>
-        <td>🚚 ${E(routeName(a.route_id))}</td>
+        <td>${a.route_id ? '🔗 ' + E(routeName(a.route_id)) + ' <small style="color:#64748b">(shared)</small>' : '🚚 Apna alag pickup <small style="color:#64748b">(' + (a.own_capacity || 50) + ' bori)</small>'}</td>
         <td>${a.active !== false ? '<span class="badge b-delivered">Active</span>' : '<span class="badge b-cancelled">Off</span>'}</td>
         <td><button class="btn btn-primary btn-sm" onclick="openAreaForm(${a.id})">✏️</button>
         <button class="btn btn-danger btn-sm" onclick="deleteArea(${a.id})">🗑</button></td></tr>`).join('')}</tbody>`
@@ -92,12 +92,14 @@
       <div class="field"><label>Area / Gaon / Bazar ka naam</label><input id="afName" value="${E(a.name || '')}"></div>
       <div class="field-row">
         <div class="field"><label>Pincode</label><input id="afPin" value="${E(a.pincode || '')}" maxlength="6"></div>
-        <div class="field"><label>Kis Route (pickup) me jayega</label>
-          <select id="afRoute"><option value="">-- none --</option>${_routes.map(r => `<option value="${r.id}" ${a.route_id === r.id ? 'selected' : ''}>${E(r.name)} (${r.capacity} bori)</option>`).join('')}</select></div>
+        <div class="field"><label>Kis pickup me jayega</label>
+          <select id="afRoute"><option value="">🚚 Apna alag pickup (sirf is area ka)</option>${_routes.map(r => `<option value="${r.id}" ${a.route_id === r.id ? 'selected' : ''}>🔗 ${E(r.name)} wale pickup se jodo (${r.capacity} bori)</option>`).join('')}</select></div>
       </div>
+      <div class="field" id="afCapWrap"><label>Alag pickup ki capacity (kitni bori)</label><input id="afCap" type="number" min="1" value="${a.own_capacity || 50}"></div>
       <div class="field"><label>Status</label><select id="afAct"><option value="true" ${a.active !== false ? 'selected' : ''}>Active</option><option value="false" ${a.active === false ? 'selected' : ''}>Off</option></select></div>
-      <p style="font-size:12px;color:#64748b">Ek route me kai areas jod sakte hain - sab ka maal ek hi pickup me saath load hoga.</p>`, async () => {
-      const obj = { name: $('afName').value.trim(), pincode: $('afPin').value.trim() || null, route_id: $('afRoute').value ? Number($('afRoute').value) : null, active: $('afAct').value === 'true' };
+      <div class="pk-note">💡 <b>Alag pickup</b>: sirf isi area ke dukaandaar ka maal alag gadi me (chhota area ho to 180 jaisa bhara load nahi dikhega).<br>
+      💡 <b>Jodo</b>: kai areas ek hi route chunenge to sabka maal ek hi pickup me saath load hoga. Dukaandaar ko sirf <i>apna area</i> dikhta hai, dusre areas ke naam nahi.</div>`, async () => {
+      const obj = { name: $('afName').value.trim(), pincode: $('afPin').value.trim() || null, route_id: $('afRoute').value ? Number($('afRoute').value) : null, own_capacity: Math.max(1, parseInt($('afCap').value) || 50), active: $('afAct').value === 'true' };
       if (!obj.name) return toast('Area ka naam likhein', 'error');
       const res = id ? await sb.from('areas').update(obj).eq('id', id) : await sb.from('areas').insert(obj);
       if (res.error) return toast(res.error.message, 'error');
@@ -130,7 +132,7 @@
         <tr><td><b>${E(s.shop_name)}</b><br><small style="color:#64748b">${E(s.owner_name || '')}</small></td>
         <td>${E(s.phone)}</td>
         <td><small>${E(s.address || '-')}${s.pincode ? '<br>' + E(s.pincode) : ''}${s.ward ? ' · Ward ' + E(s.ward) : ''}</small></td>
-        <td>${a ? `📍 ${E(a.name)}<br><small>🚚 ${E(routeName(a.route_id))}</small>` : '<span style="color:#dc2626">area set nahi</span>'}</td>
+        <td>${a ? `📍 ${E(a.name)}<br><small>${a.route_id ? '🔗 ' + E(routeName(a.route_id)) : '🚚 alag pickup'}</small>` : '<span style="color:#dc2626">area set nahi</span>'}</td>
         <td>${s.active !== false ? '<span class="badge b-delivered">Active</span>' : '<span class="badge b-cancelled">Off</span>'}</td>
         <td style="white-space:nowrap"><button class="btn btn-primary btn-sm" onclick="openShopForm(${s.id})">✏️</button>
         <button class="btn btn-danger btn-sm" onclick="deleteShop(${s.id})">🗑</button></td></tr>`; }).join('')}</tbody>`
@@ -152,7 +154,7 @@
       <div class="field"><label>Mobile number * <small style="color:#64748b">(isi number se login hoga)</small></label>
         <input id="sfPhone" maxlength="10" inputmode="numeric" value="${E(s.phone || '')}" ${id ? '' : ''}></div>
       <div class="field"><label>Area * <small style="color:#64748b">(isse pickup route tay hota hai)</small></label>
-        <select id="sfArea"><option value="">-- area chunein --</option>${_areas.map(a => `<option value="${a.id}" ${s.area_id === a.id ? 'selected' : ''}>${E(a.name)} → ${E(routeName(a.route_id))}</option>`).join('')}</select></div>
+        <select id="sfArea"><option value="">-- area chunein --</option>${_areas.map(a => `<option value="${a.id}" ${s.area_id === a.id ? 'selected' : ''}>${E(a.name)} → ${a.route_id ? E(routeName(a.route_id)) : 'alag pickup'}</option>`).join('')}</select></div>
       <div class="field"><label>Address</label><textarea id="sfAddr" rows="2">${E(s.address || '')}</textarea></div>
       <div class="field-row">
         <div class="field"><label>Pincode</label><input id="sfPin" maxlength="6" value="${E(s.pincode || '')}"></div>
@@ -191,42 +193,46 @@
     const wrap = $('plistWrap');
     wrap.innerHTML = '<p style="padding:20px;color:#64748b">Load ho raha hai…</p>';
     await loadBase();
-    if (!_routes.length) { wrap.innerHTML = '<div class="admin-card">Pehle "Area & Routes" me route banayein.</div>'; return; }
-    const html = [];
-    for (const r of _routes) {
-      const { bags, orders } = await SGPickup.fetchLoad(r.id);
-      const cap = Number(r.capacity) || 50;
-      const trucks = SGPickup.buildTrucks(bags, [], cap);
-      const areas = _areas.filter(a => a.route_id === r.id).map(a => a.name);
-      html.push(`<div class="admin-card" data-route="${r.id}">
+    // groups: every route (many areas share one pickup) + every area WITHOUT a route (its own pickup)
+    const groups = [];
+    _routes.forEach(r => groups.push({
+      key: 'r' + r.id, fetch: { routeId: r.id }, title: r.name, off: r.active === false, vehicle: r.vehicle_name,
+      cap: Number(r.capacity) || 50, areas: _areas.filter(a => a.route_id === r.id).map(a => a.name), shared: true, disp: { route_id: r.id }
+    }));
+    _areas.filter(a => !a.route_id).forEach(a => groups.push({
+      key: 'a' + a.id, fetch: { areaId: a.id }, title: a.name + ' (alag pickup)', off: a.active === false, vehicle: 'Mahindra Pickup',
+      cap: Number(a.own_capacity) || 50, areas: [a.name], shared: false, disp: { area_id: a.id }
+    }));
+    if (!groups.length) { wrap.innerHTML = '<div class="admin-card">Pehle "Area & Routes" me area / route banayein.</div>'; return; }
+    const data = await Promise.all(groups.map(g => SGPickup.fetchLoad(g.fetch)));
+    wrap.innerHTML = groups.map((g, i) => {
+      const { bags, orders } = data[i];
+      return `<div class="admin-card" data-g="${g.key}">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center">
-          <h3>🚚 ${E(r.name)} ${r.active === false ? '<span class="badge b-cancelled">Off</span>' : ''}</h3>
-          <span style="font-size:12px;color:#475569">${E(r.vehicle_name || '')} · capacity <b>${cap}</b> bori · <b>${bags.length}</b> bori load · <b>${orders.length}</b> order</span>
+          <h3>${g.shared ? '🔗' : '🚚'} ${E(g.title)} ${g.off ? '<span class="badge b-cancelled">Off</span>' : ''}</h3>
+          <span style="font-size:12px;color:#475569">${E(g.vehicle || '')} · capacity <b>${g.cap}</b> bori · <b>${bags.length}</b> bori load · <b>${orders.length}</b> order</span>
         </div>
-        <p style="font-size:12px;color:#64748b;margin:2px 0 8px">📍 ${areas.length ? areas.map(E).join(', ') : 'koi area nahi jura'}</p>
+        <p style="font-size:12px;color:#64748b;margin:2px 0 8px">📍 ${g.areas.length ? g.areas.map(E).join(' + ') : 'koi area nahi jura'}${g.shared && g.areas.length > 1 ? ' <b>(ek hi pickup me saath load)</b>' : ''}</p>
         <div class="pk-scene"><div class="pl-scene"></div></div>
         <div class="pl-legend"></div>
         ${orders.length ? `<table class="pk-orders-mini"><thead><tr><th>Order</th><th>Dukaan</th><th>Area</th><th>Bori</th><th>Pickup</th><th>Status</th></tr></thead><tbody>${orders.map(o => `
           <tr><td>${E(o.order_number)}</td><td>${E(o.shop_name || o.customer_name || '')}</td><td>${E(o.area_name || '')}</td><td><b>${o.bags || 0}</b></td><td>#${o.pickup_no || '-'}</td><td>${statusBadge(o.status)}</td></tr>`).join('')}</tbody></table>
-          <button class="btn btn-success btn-sm" onclick="dispatchRoute(${r.id})">🚀 Dispatch: sab open orders ko "Shipped" karein</button>` : '<p style="color:#94a3b8;font-size:13px">Abhi koi open order nahi.</p>'}
-      </div>`);
-    }
-    wrap.innerHTML = html.join('');
-    for (const r of _routes) {
-      const card = wrap.querySelector(`[data-route="${r.id}"]`);
-      const { bags } = await SGPickup.fetchLoad(r.id);
-      const cap = Number(r.capacity) || 50;
-      const trucks = SGPickup.buildTrucks(bags, [], cap);
-      const el = card.querySelector('.pl-scene'); const st = { };
-      SGPickup.renderScene(el, trucks, { cap });
+          <button class="btn btn-success btn-sm" onclick='dispatchGroup(${JSON.stringify(g.disp)})'>🚀 Dispatch: sab open orders ko "Shipped" karein</button>` : '<p style="color:#94a3b8;font-size:13px">Abhi koi open order nahi.</p>'}
+      </div>`;
+    }).join('');
+    groups.forEach((g, i) => {
+      const card = wrap.querySelector(`[data-g="${g.key}"]`);
+      const trucks = SGPickup.buildTrucks(data[i].bags, [], g.cap);
+      SGPickup.renderScene(card.querySelector('.pl-scene'), trucks, { cap: g.cap, admin: true });
       card.querySelector('.pl-legend').innerHTML = SGPickup.legendHTML(trucks, true);
-    }
+    });
   };
 
-  window.dispatchRoute = async function (routeId) {
-    if (!confirm('Is route ke saare open orders "Shipped" ho jayenge aur pickup khali ho jayega. Pakka?')) return;
-    const { error } = await sb.from('orders').update({ status: 'Shipped', updated_at: new Date().toISOString() })
-      .eq('route_id', routeId).in('status', SGPickup.OPEN);
+  window.dispatchGroup = async function (disp) {
+    if (!confirm('Is pickup ke saare open orders "Shipped" ho jayenge aur pickup khali ho jayega. Pakka?')) return;
+    let q = sb.from('orders').update({ status: 'Shipped', updated_at: new Date().toISOString() }).in('status', SGPickup.OPEN);
+    q = disp.route_id ? q.eq('route_id', disp.route_id) : q.eq('area_id', disp.area_id).is('route_id', null);
+    const { error } = await q;
     if (error) return toast(error.message, 'error');
     toast('Pickup dispatch ho gaya 🚀', 'success'); loadPlanner();
   };

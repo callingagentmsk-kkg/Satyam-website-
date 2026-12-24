@@ -71,3 +71,10 @@ WHERE NOT EXISTS (SELECT 1 FROM pickup_routes);
 INSERT INTO areas (name, pincode, route_id)
 SELECT 'Vidhyadhar', '851204', (SELECT id FROM pickup_routes ORDER BY id LIMIT 1)
 WHERE NOT EXISTS (SELECT 1 FROM areas);
+
+-- ============================================================
+-- v3.1: area-wise pickup
+--   * Area with a route  -> shares that route's pickup with all other areas of the route
+--   * Area with NO route -> its own separate pickup (capacity below)
+-- ============================================================
+ALTER TABLE areas ADD COLUMN IF NOT EXISTS own_capacity INT DEFAULT 50;

@@ -256,3 +256,28 @@
 /* toasts must stay above drawer/modals */
 .sg-toast { z-index: 400 !important; bottom: auto !important; top: 14px !important; transform: translate(-50%, -140%) !important; }
 .sg-toast.show { transform: translate(-50%, 0) !important; }
+
+/* ---------- Same-area sacks (aapke area ke dukaandaar) ---------- */
+.pk-sack.area { box-shadow: inset 0 -3px 0 rgba(0,0,0,.09), 0 0 0 1.5px #0ea5e9, 0 1px 4px rgba(14,165,233,.45); filter: none; }
+.pk-dot { width: 9px; height: 9px; border-radius: 50%; background: #0ea5e9; display: inline-block; margin-right: 5px; }
+
+/* ---------- Shopkeeper quantity control (replaces BULK ORDER) ---------- */
+.pk-qty { margin: 8px 0 6px; padding: 8px; border: 1.5px solid #fed7aa; border-radius: 14px; background: linear-gradient(180deg,#fffaf3,#fff7ed); }
+.pk-qty-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+.pk-qty-lbl { font-size: 12px; font-weight: 700; color: #9a3412; }
+.pk-incart { font-size: 10.5px; font-weight: 700; color: #166534; background: #dcfce7; border: 1px solid #86efac; border-radius: 99px; padding: 1px 7px; white-space: nowrap; animation: pkMiniBump .4s ease; }
+.pk-incart[hidden] { display: none; }
+.pk-stepper { display: flex; align-items: stretch; height: 40px; border-radius: 12px; overflow: hidden; border: 1.5px solid #fb923c; background: #fff; }
+.pk-stepper button { width: 42px; flex: none; font-size: 22px; font-weight: 800; color: #fff; background: linear-gradient(135deg,#f97316,#ea580c); line-height: 1; transition: filter .15s, transform .1s; -webkit-tap-highlight-color: transparent; }
+.pk-stepper button:active { transform: scale(.88); filter: brightness(.9); }
+.pk-qty-in { flex: 1; min-width: 0; width: 100%; text-align: center; border: 0; outline: 0; font-size: 18px; font-weight: 800; color: #1e293b; font-family: inherit; -moz-appearance: textfield; background: transparent; }
+.pk-qty-in::-webkit-outer-spin-button, .pk-qty-in::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pk-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 6px; }
+.pk-chips button { padding: 6px 0; font-size: 12.5px; font-weight: 800; border-radius: 99px; color: #c2410c; background: #fff; border: 1.5px solid #fdba74; transition: all .15s; -webkit-tap-highlight-color: transparent; }
+.pk-chips button:hover { background: #ffedd5; }
+.pk-chips button:active { transform: scale(.9); background: #f97316; color: #fff; }
+.pk-qty-sum { margin-top: 6px; font-size: 11.5px; color: #475569; text-align: center; }
+.pk-qty-sum b { color: #c2410c; }
+.pk-add .pk-addn { display: inline-block; min-width: 1ch; font-weight: 900; }
+.pk-addn.tick { animation: pkTick .3s ease; }
+@keyframes pkTick { 40% { transform: scale(1.5); } }
